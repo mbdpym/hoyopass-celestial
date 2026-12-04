@@ -7,6 +7,7 @@ import {
 import {
   GAMES,
   DEFAULT_ENABLED_GAMES,
+  FORK_ADDED_GAMES,
   DEFAULT_GAME_KEY
 } from '../config/games.js';
 import { createChromeStorageAdapter } from './chrome-storage-adapter.js';
@@ -239,6 +240,19 @@ export function createStateStore({
         analyticsEnabled: false,
         agreedPolicyVersion: null
       };
+    }
+
+    // Fork: enable the games added by this fork once for existing installs.
+    if (!saved.forkGamesV1) {
+      saved.forkGamesV1 = true;
+      if (Array.isArray(saved.enabledGames)) {
+        saved.enabledGames = [...new Set([...saved.enabledGames, ...FORK_ADDED_GAMES])];
+      }
+      try {
+        await storage.local.set({ [STORAGE_KEYS.APP_SETTINGS]: saved });
+      } catch {
+        // ignore; retried on next read
+      }
     }
 
     let enabledGames = [...defaultGames];

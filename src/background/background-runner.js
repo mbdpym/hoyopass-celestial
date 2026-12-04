@@ -13,7 +13,8 @@ import { toGaGameKey, toRedeemTrigger, toCheckinTrigger } from '../services/anal
 const NOTIFICATION_PREFIXES = {
   REDEEM_LOGIN: 'login_required_',
   SIGN_LOGIN: 'sign_login_required_',
-  SIGN_CAPTCHA: 'sign_captcha_'
+  SIGN_CAPTCHA: 'sign_captcha_',
+  MANUAL_CODE: 'manual_code_'
 };
 
 const NOTIFICATION_ROUTES = [
@@ -24,6 +25,10 @@ const NOTIFICATION_ROUTES = [
   {
     prefix: NOTIFICATION_PREFIXES.SIGN_LOGIN,
     resolveUrl: (gameKey) => GAMES[gameKey]?.checkInSiteUrl
+  },
+  {
+    prefix: NOTIFICATION_PREFIXES.MANUAL_CODE,
+    resolveUrl: () => chrome.runtime.getURL('src/popup/popup.html?view=codes')
   },
   {
     prefix: NOTIFICATION_PREFIXES.SIGN_CAPTCHA,
@@ -82,6 +87,9 @@ const FLOW_SPECS = {
     exceptionLogKey: 'logExceptionSign'
   }
 };
+
+const MANUAL_CODES_ALARM = 'fork_manual_codes_alarm';
+const MANUAL_CODES_PERIOD_MINUTES = 15;
 
 function resolveEnabledGames(settings) {
   return (settings && Array.isArray(settings.enabledGames) && settings.enabledGames.length > 0)
@@ -359,6 +367,73 @@ export function createBackgroundRunner(adapter) {
     return { ...failureRes, redeemedCount };
   }
 
+  // Fork: games whose codes can only be redeemed in-game. Fetch the public list,
+  // remember when each code was first seen and notify about new ones.
+  async function refreshManualCodes(gameKey, lang, { quiet = false } = {}) {
+    const gameConfig = GAMES[gameKey];
+    const gameName = getGameLocalized(gameKey, lang).name;
+    const details = await gateway.fetchManualCodeDetails(gameConfig);
+    const codes = details.map(d => d.code);
+    await store.setActiveCodes(gameConfig.gameBiz, codes);
+
+    const key = `manual_codes_${gameConfig.gameBiz}`;
+    const data = await chrome.storage.local.get(key);
+    const state = data?.[key] || { firstSeen: {}, rewards: {} };
+    const nowMs = clock.now();
+    const newCodes = codes.filter(code => !state.firstSeen[code]);
+    for (const d of details) {
+      if (!state.firstSeen[d.code]) state.firstSeen[d.code] = nowMs;
+      if (d.reward) state.rewards[d.code] = d.reward;
+    }
+    state.active = codes;
+    state.checkedAt = nowMs;
+    await chrome.storage.local.set({ [key]: state });
+
+    const redeemed = await store.getRedeemedCodes(gameConfig.gameBiz);
+    const pending = codes.filter(code => !redeemed[code]);
+    if (newCodes.length > 0) {
+      const freshPending = newCodes.filter(code => !redeemed[code]);
+      if (freshPending.length > 0) {
+        await createBasicNotification(
+          `${NOTIFICATION_PREFIXES.MANUAL_CODE}${gameKey}`,
+          `${gameName}: ${freshPending.length === 1 ? 'new code' : `${freshPending.length} new codes`}`,
+          `${freshPending.slice(0, 4).join(', ')}${freshPending.length > 4 ? '…' : ''}\nClick to open the list and copy.`
+        );
+      }
+    }
+    if (!quiet || newCodes.length > 0) await store.addExecutionLog({
+      type: 'INFO',
+      category: 'CODE',
+      gameKey,
+      message: `${gameName}: ${codes.length} active code(s), ${pending.length} not used yet${newCodes.length ? ` (${newCodes.length} new)` : ''}. Redeem in-game.`
+    });
+    return {
+      success: true,
+      skipped: true,
+      reason: 'MANUAL_CODES',
+      redeemedCount: 0,
+      pendingCount: pending.length,
+      gameKey,
+      gameName
+    };
+  }
+
+  async function pollManualCodes() {
+    const settings = await store.getSettings();
+    if (!settings.optInAccepted) return null;
+    const lang = resolveLang(settings);
+    const results = [];
+    for (const gameKey of resolveEnabledGames(settings)) {
+      if (GAMES[gameKey]?.redeemMode !== 'manual') continue;
+      try {
+        results.push(await refreshManualCodes(gameKey, lang, { quiet: true }));
+      } catch (err) {
+        results.push({ success: false, gameKey, reason: String(err?.message || err) });
+      }
+    }
+    return results;
+  }
+
   async function redeemForGame(gameKey, lang, triggerSource) {
     const gameConfig = GAMES[gameKey];
     if (!gameConfig) {
@@ -367,6 +442,10 @@ export function createBackgroundRunner(adapter) {
 
     const trigger = toRedeemTrigger(triggerSource);
     const gameName = getGameLocalized(gameKey, lang).name;
+
+    if (gameConfig.redeemMode === 'manual') {
+      return refreshManualCodes(gameKey, lang);
+    }
 
     let activeCodes = [];
     try {
@@ -631,7 +710,9 @@ export function createBackgroundRunner(adapter) {
       }
     }
 
-    const roleRes = await gateway.getUserGameRoles(gameConfig.gameBiz);
+    const roleRes = gameConfig.skipRoleCheck
+      ? { success: true, status: API_STATUS.OK, retcode: 0 }
+      : await gateway.getUserGameRoles(gameConfig.gameBiz);
     if (!roleRes.success) {
       if (roleRes.shouldBackoff) {
         return abortWithBackoff(roleRes);
@@ -680,7 +761,10 @@ export function createBackgroundRunner(adapter) {
       });
     }
 
-    const infoRes = await gateway.getDailySignInfo(gameConfig, lang);
+    const isSkport = gameConfig.provider === 'skport';
+    const infoRes = isSkport
+      ? { success: false }
+      : await gateway.getDailySignInfo(gameConfig, lang);
     if (infoRes.shouldBackoff) {
       return abortWithBackoff(infoRes);
     }
@@ -719,7 +803,16 @@ export function createBackgroundRunner(adapter) {
       };
     }
 
-    const claimRes = await gateway.claimDailyBonus(gameConfig, lang);
+    let claimRes;
+    if (isSkport) {
+      try {
+        claimRes = await gateway.endfieldCheckIn();
+      } catch (err) {
+        claimRes = { success: false, status: API_STATUS.API_ERROR, retcode: -1, apiMessage: String(err?.message || err) };
+      }
+    } else {
+      claimRes = await gateway.claimDailyBonus(gameConfig, lang);
+    }
     if (claimRes.shouldBackoff) {
       return abortWithBackoff(claimRes);
     }
@@ -1033,9 +1126,11 @@ export function createBackgroundRunner(adapter) {
     await setupUninstallUrl();
     await setupRedeemAlarm();
     await setupDailySignAlarm();
+    await setupManualCodesAlarm();
     await runtime.syncActionBadge();
     await store.getOrCreateGaClientId();
     await store.initReviewPromptState();
+    pollManualCodes().catch(() => {});
     // Fork: also catch up after install/update (onStartup does not fire when the extension version changes).
     return runCatchUp('INSTALLED');
   }
@@ -1044,8 +1139,10 @@ export function createBackgroundRunner(adapter) {
     await setupUninstallUrl();
     await setupRedeemAlarm();
     await setupDailySignAlarm();
+    await setupManualCodesAlarm();
     await runtime.syncActionBadge();
     await store.getOrCreateGaClientId();
+    pollManualCodes().catch(() => {});
     return runCatchUp('STARTUP');
   }
 
@@ -1054,7 +1151,27 @@ export function createBackgroundRunner(adapter) {
     return runCatchUp('IDLE_ACTIVE');
   }
 
+  // Fork: runs on every service-worker wake, because onStartup/onInstalled are not
+  // reliably delivered to command-line loaded extensions.
+  async function ensureForkSetup() {
+    await setupRedeemAlarm();
+    await setupDailySignAlarm();
+    await setupManualCodesAlarm();
+    await pollManualCodes().catch(() => {});
+    return runCatchUp('WAKE');
+  }
+
+  async function setupManualCodesAlarm() {
+    const existing = await alarms.get(MANUAL_CODES_ALARM);
+    if (!existing || existing.periodInMinutes !== MANUAL_CODES_PERIOD_MINUTES) {
+      await alarms.create(MANUAL_CODES_ALARM, { delayInMinutes: 1, periodInMinutes: MANUAL_CODES_PERIOD_MINUTES });
+    }
+  }
+
   async function handleAlarm(alarm) {
+    if (alarm?.name === MANUAL_CODES_ALARM) {
+      return pollManualCodes();
+    }
     const route = ALARM_ROUTES[alarm?.name];
     if (!route) return null;
 
@@ -1121,7 +1238,8 @@ export function createBackgroundRunner(adapter) {
       [MESSAGE_TYPES.TRIGGER_MANUAL_REDEEM]: () => runFlow('REDEEM', 'MANUAL', message.gameKey),
       [MESSAGE_TYPES.TRIGGER_MANUAL_SIGN]: () => runFlow('SIGN', 'MANUAL', message.gameKey),
       [MESSAGE_TYPES.TRIGGER_INITIAL_CATCH_UP]: () => runCatchUp('INITIAL_RUN', { skipDelay: true }),
-      [MESSAGE_TYPES.TRACK_GA_EVENT]: () => gateway.sendGAEvent(message.eventName, message.params)
+      [MESSAGE_TYPES.TRACK_GA_EVENT]: () => gateway.sendGAEvent(message.eventName, message.params),
+      FORK_WAKE: () => Promise.resolve({ forkVersion: chrome.runtime.getManifest().version })
     };
 
     const handler = handlers[message.type];
@@ -1134,6 +1252,7 @@ export function createBackgroundRunner(adapter) {
   return {
     handleInstalled,
     handleStartup,
+    ensureForkSetup,
     handleIdleStateChanged,
     handleAlarm,
     handleNotificationClick,

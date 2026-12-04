@@ -89,6 +89,8 @@ export function createChromeBackgroundAdapter(chromeApi = chrome) {
       redeemCode: defaultApiGateway.redeemCode,
       getDailySignInfo: defaultApiGateway.getDailySignInfo,
       claimDailyBonus: defaultApiGateway.claimDailyBonus,
+      endfieldCheckIn: defaultApiGateway.endfieldCheckIn,
+      fetchManualCodeDetails: defaultApiGateway.fetchManualCodeDetails,
       sendGAEvent
     }
   };

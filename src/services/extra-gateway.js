@@ -1,0 +1,221 @@
+// Fork additions: Arknights: Endfield (SKPORT) daily check-in and
+// manual-redeem code lists scraped from a public code page.
+import { md5Hex } from '../utils/md5.js';
+
+const SKPORT = Object.freeze({
+  ACCOUNT_TOKEN: 'https://web-api.gryphline.com/cookie_store/account_token',
+  GRANT: 'https://as.gryphline.com/user/oauth2/v2/grant',
+  GENERATE_CRED: 'https://zonai.skport.com/web/v1/user/auth/generate_cred_by_code',
+  REFRESH: 'https://zonai.skport.com/web/v1/auth/refresh',
+  BINDING: 'https://zonai.skport.com/api/v1/game/player/binding',
+  ATTENDANCE: 'https://zonai.skport.com/web/v1/game/endfield/attendance',
+  APP_CODE: '6eb76d4e13aa36e6',
+  PLATFORM: '3',
+  VNAME: '1.2.0'
+});
+
+const ALLOWED_HOSTS = new Set([
+  'web-api.gryphline.com',
+  'as.gryphline.com',
+  'zonai.skport.com',
+  'www.pockettactics.com'
+]);
+
+const TIMEOUT_MS = 15000;
+const MAX_PAGE_BYTES = 3 * 1024 * 1024;
+
+function guardedFetch(url, options = {}) {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname)) {
+    throw new Error(`SECURITY_ERROR: Host ${parsed.hostname} is not allowed.`);
+  }
+  return fetch(url, { ...options, signal: AbortSignal.timeout(TIMEOUT_MS) });
+}
+
+async function readJson(resp) {
+  const text = await resp.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { __nonJson: true, httpStatus: resp.status, snippet: text.slice(0, 80) };
+  }
+}
+
+async function hmacSha256Hex(key, message) {
+  const enc = new TextEncoder();
+  const cryptoKey = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(message));
+  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function signV2(path, timestamp, salt) {
+  const headerJson = JSON.stringify({ platform: SKPORT.PLATFORM, timestamp, dId: '', vName: SKPORT.VNAME });
+  return md5Hex(await hmacSha256Hex(salt, `${path}${timestamp}${headerJson}`));
+}
+
+function skportHeaders(cred, extra = {}) {
+  return {
+    'Content-Type': 'application/json',
+    cred,
+    platform: SKPORT.PLATFORM,
+    vName: SKPORT.VNAME,
+    timestamp: String(Math.floor(Date.now() / 1000)),
+    'sk-language': 'en',
+    ...extra
+  };
+}
+
+/** Result shape mirrors the HoYo sign results used by the background runner. */
+function fail(status, apiMessage, retcode = -1) {
+  return { success: false, status, retcode, apiMessage: apiMessage || '' };
+}
+
+export async function endfieldCheckIn() {
+  // 1. Long-lived account token from the user's Gryphline web session cookies.
+  const tokenResp = await guardedFetch(SKPORT.ACCOUNT_TOKEN, { credentials: 'include' });
+  const tokenJson = await readJson(tokenResp);
+  const accountToken = tokenJson?.data?.content || tokenJson?.data?.token;
+  if (!accountToken) {
+    return fail('NOT_LOGGED_IN', tokenJson?.message || tokenJson?.msg || 'Gryphline login required', -100);
+  }
+
+  // 2. OAuth code -> SKPORT cred.
+  const grantJson = await readJson(await guardedFetch(SKPORT.GRANT, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: accountToken, appCode: SKPORT.APP_CODE, type: 0 })
+  }));
+  const code = grantJson?.data?.code;
+  if (grantJson?.status !== 0 || !code) {
+    return fail('NOT_LOGGED_IN', grantJson?.msg || 'OAuth grant failed', -100);
+  }
+
+  const credJson = await readJson(await guardedFetch(SKPORT.GENERATE_CRED, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json', platform: SKPORT.PLATFORM },
+    body: JSON.stringify({ code, kind: 1 })
+  }));
+  const cred = credJson?.data?.cred;
+  if (credJson?.code !== 0 || !cred) {
+    return fail('API_ERROR', credJson?.message || 'Could not create SKPORT credential', credJson?.code ?? -1);
+  }
+
+  // 3. Signing key.
+  let salt = credJson?.data?.token || '';
+  const refreshJson = await readJson(await guardedFetch(SKPORT.REFRESH, {
+    method: 'GET', credentials: 'omit', headers: skportHeaders(cred)
+  }));
+  if (refreshJson?.code === 0 && refreshJson?.data?.token) {
+    salt = refreshJson.data.token;
+  }
+  if (!salt) {
+    return fail('API_ERROR', refreshJson?.message || 'Could not get signing token', refreshJson?.code ?? -1);
+  }
+
+  // 4. Game role.
+  const bindingPath = '/api/v1/game/player/binding';
+  let headers = skportHeaders(cred);
+  headers.sign = await signV2(bindingPath, headers.timestamp, salt);
+  const bindingJson = await readJson(await guardedFetch(SKPORT.BINDING, { method: 'GET', credentials: 'omit', headers }));
+  if (bindingJson?.code !== 0) {
+    return fail('API_ERROR', bindingJson?.message || 'Binding lookup failed', bindingJson?.code ?? -1);
+  }
+  let gameRole = null;
+  for (const app of bindingJson?.data?.list || []) {
+    if (app.appCode !== 'endfield') continue;
+    for (const binding of app.bindingList || []) {
+      const role = binding.defaultRole || binding.roles?.[0];
+      if (role?.roleId) {
+        gameRole = `3_${role.roleId}_${role.serverId}`;
+        break;
+      }
+    }
+    if (gameRole) break;
+  }
+  if (!gameRole) {
+    return { success: false, status: 'NO_CHARACTER', retcode: -1, apiMessage: 'No Endfield character bound' };
+  }
+
+  // 5. Attendance.
+  const attendancePath = '/web/v1/game/endfield/attendance';
+  headers = skportHeaders(cred, { 'sk-game-role': gameRole, dId: '' });
+  headers.sign = await signV2(attendancePath, headers.timestamp, salt);
+  const attJson = await readJson(await guardedFetch(SKPORT.ATTENDANCE, { method: 'POST', credentials: 'omit', headers }));
+  if (attJson?.code === 0) {
+    const rewards = (attJson.data?.awardIds || [])
+      .map(a => attJson.data?.resourceInfoMap?.[a.id])
+      .filter(Boolean)
+      .map(r => `${r.name} x${r.count}`);
+    return {
+      success: true,
+      status: 'OK',
+      retcode: 0,
+      alreadySigned: false,
+      rewards,
+      totalSignDay: Number(attJson.data?.signInCount || 0)
+    };
+  }
+  const msg = String(attJson?.message || '');
+  if (attJson?.code === 10001 || attJson?.code === 1001 || /already|signed/i.test(msg)) {
+    return { success: true, status: 'ALREADY_SIGNED', retcode: attJson.code, alreadySigned: true, apiMessage: msg };
+  }
+  if (attJson?.code === 10002) {
+    return fail('NOT_LOGGED_IN', msg || 'SKPORT session expired', -100);
+  }
+  return fail('API_ERROR', msg || (attJson?.__nonJson ? `HTTP ${attJson.httpStatus}` : 'Attendance failed'), attJson?.code ?? -1);
+}
+
+function decodeEntities(s) {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&#0?39;|&apos;|&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;|&#160;/g, ' ')
+    .replace(/&#8211;|&ndash;/g, '-')
+    .replace(/&#8217;|&rsquo;/g, "'");
+}
+
+/**
+ * Parses a Pocket Tactics style code page: the active list is a <ul> whose items look like
+ * <li><strong>CODE</strong> - reward</li>, placed before the "How do I redeem" section.
+ * Returns [{ code, reward }].
+ */
+export function parseCodePage(html) {
+  const stopMatch = html.search(/<h2[^>]*>\s*How (?:do I|to) redeem/i);
+  const segment = stopMatch > 0 ? html.slice(0, stopMatch) : html;
+  const out = [];
+  const seen = new Set();
+  const re = /<li[^>]*>\s*<strong[^>]*>\s*([A-Za-z0-9]{4,30})\s*<\/strong>([\s\S]{0,400}?)<\/li>/g;
+  let m;
+  while ((m = re.exec(segment))) {
+    const code = m[1].toUpperCase();
+    if (seen.has(code)) continue;
+    seen.add(code);
+    const reward = decodeEntities(m[2].replace(/<[^>]+>/g, '')).replace(/^\s*[-–:]\s*/, '').trim();
+    out.push({ code, reward: reward.slice(0, 160) });
+  }
+  return out;
+}
+
+export async function fetchManualCodeDetails(gameConfig) {
+  if (!gameConfig?.codeSourceUrl) return [];
+  const resp = await guardedFetch(gameConfig.codeSourceUrl, {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store'
+  });
+  if (!resp.ok) {
+    throw new Error(`HTTP_ERROR_${resp.status}`);
+  }
+  const text = await resp.text();
+  if (text.length > MAX_PAGE_BYTES) {
+    throw new Error('SECURITY_ERROR: Code page too large.');
+  }
+  const list = parseCodePage(text);
+  if (list.length > 60) {
+    throw new Error('SECURITY_ERROR: Too many codes parsed.');
+  }
+  return list;
+}

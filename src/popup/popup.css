@@ -1120,3 +1120,58 @@ input:focus-visible + .slider {
   background-color: rgba(239, 68, 68, 0.26);
   border-color: rgba(248, 113, 113, 0.6);
 }
+
+/* Fork: tabs fit five games */
+.tab-btn {
+  min-width: 0;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Fork: in-game-only codes panel */
+.manual-codes-card[hidden] { display: none; }
+.manual-codes-updated { color: #64748b; font-size: 10px; }
+.manual-codes-hint { color: #94a3b8; font-size: 11px; margin: 0 0 8px; }
+.manual-codes-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.manual-code-item { display: flex; gap: 6px; align-items: stretch; }
+.manual-code-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  background-color: #1b2233;
+  border: 1px solid #2c3850;
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.manual-code-btn:hover,
+.manual-code-btn:focus-visible { border-color: #60a5fa; background-color: #1f2940; outline: none; }
+.manual-code-btn.copied { border-color: rgba(147, 197, 253, 0.6); }
+.manual-code-text {
+  font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.manual-code-meta { color: #94a3b8; font-size: 10.5px; line-height: 1.35; }
+.manual-code-undo {
+  background: none;
+  border: 1px solid #2c3850;
+  border-radius: 8px;
+  color: #94a3b8;
+  width: 30px;
+  cursor: pointer;
+}
+.manual-code-undo:hover { color: #e2e8f0; border-color: #60a5fa; }
+.manual-codes-empty { color: #94a3b8; font-size: 11px; padding: 4px 2px; }
+.manual-codes-used { margin-top: 10px; }
+.manual-codes-used summary { color: #94a3b8; font-size: 11px; cursor: pointer; margin-bottom: 6px; }
+.manual-codes-list.used .manual-code-btn { opacity: 0.6; }

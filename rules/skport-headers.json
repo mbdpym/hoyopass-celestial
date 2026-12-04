@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        { "header": "Origin", "operation": "set", "value": "https://game.skport.com" },
+        { "header": "Referer", "operation": "set", "value": "https://game.skport.com/" }
+      ]
+    },
+    "condition": {
+      "requestDomains": ["zonai.skport.com"],
+      "excludedInitiatorDomains": ["skport.com"],
+      "resourceTypes": ["xmlhttprequest", "other"]
+    }
+  }
+]

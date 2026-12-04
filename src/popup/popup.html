@@ -37,6 +37,16 @@
             <span class="game-cb-custom"></span>
             <span class="game-cb-label" data-game-label="ZZZ">ゼンレスゾーンゼロ</span>
           </label>
+          <label class="game-select-item">
+            <input type="checkbox" class="optin-game-cb" value="PETIT_PLANET" checked>
+            <span class="game-cb-custom"></span>
+            <span class="game-cb-label" data-game-label="PETIT_PLANET">Petit Planet</span>
+          </label>
+          <label class="game-select-item">
+            <input type="checkbox" class="optin-game-cb" value="ENDFIELD" checked>
+            <span class="game-cb-custom"></span>
+            <span class="game-cb-label" data-game-label="ENDFIELD">Arknights: Endfield</span>
+          </label>
         </div>
         <p class="game-select-hint" data-i18n="optinGameHint">※表示するゲームは、開始後もタブ横の設定（⚙）からいつでも変更できます。</p>
       </div>
@@ -125,6 +135,16 @@
             <input type="checkbox" class="filter-game-cb" value="ZZZ">
             <span class="game-cb-custom"></span>
             <span class="game-cb-label" data-game-label="ZZZ">ゼンレスゾーンゼロ</span>
+          </label>
+          <label class="game-select-item">
+            <input type="checkbox" class="filter-game-cb" value="PETIT_PLANET">
+            <span class="game-cb-custom"></span>
+            <span class="game-cb-label" data-game-label="PETIT_PLANET">Petit Planet</span>
+          </label>
+          <label class="game-select-item">
+            <input type="checkbox" class="filter-game-cb" value="ENDFIELD">
+            <span class="game-cb-custom"></span>
+            <span class="game-cb-label" data-game-label="ENDFIELD">Arknights: Endfield</span>
           </label>
         </div>
       </div>
@@ -274,6 +294,23 @@
         </div>
       </section>
 
+      <!-- Fork: in-game-only codes, click to copy -->
+      <section id="manual-codes-card" class="control-card feature-card manual-codes-card" aria-labelledby="manual-codes-heading" hidden>
+        <div class="card-header">
+          <h2 id="manual-codes-heading" class="card-title">
+            <span class="card-icon" aria-hidden="true">📋</span>
+            <span>Codes to redeem in-game</span>
+          </h2>
+          <span id="manual-codes-updated" class="manual-codes-updated"></span>
+        </div>
+        <p class="manual-codes-hint">Click a code to copy it, then paste it in the game's redeem screen.</p>
+        <ul id="manual-codes-list" class="manual-codes-list"></ul>
+        <details id="manual-codes-used-wrap" class="manual-codes-used" hidden>
+          <summary>Already used (<span id="manual-codes-used-count">0</span>)</summary>
+          <ul id="manual-codes-used-list" class="manual-codes-list used"></ul>
+        </details>
+      </section>
+
       <!-- 実行ログ -->
       <details id="logs-accordion" class="logs-accordion">
         <summary class="logs-summary">
@@ -318,5 +355,6 @@
   </div>
 
   <script src="popup.js" type="module"></script>
+  <script type="module" src="manual-codes-panel.js"></script>
 </body>
 </html>

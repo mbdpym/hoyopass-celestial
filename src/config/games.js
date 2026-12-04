@@ -24,7 +24,7 @@ function defineGame(key, spec) {
     shortName: jaLocale.shortName,
     tabLabel: jaLocale.tabLabel,
     giftSiteUrl: jaLocale.giftSiteUrl,
-    signHosts: Object.freeze([...spec.signHosts]),
+    signHosts: Object.freeze([...(spec.signHosts || [])]),
     locales
   });
 }
@@ -120,8 +120,50 @@ export const GAMES = Object.freeze({
         tabLabel: 'ZZZ'
       }
     }
+  }),
+  PETIT_PLANET: defineGame('PETIT_PLANET', {
+    gaKey: 'petit',
+    iconPath: '/assets/icons/petitplanet.png',
+    gameBiz: 'hyg_global',
+    // Fork: no role lookup (game_biz not exposed); check-in endpoint verified against
+    // torikushiii/hoyolab-auto (act_id e202611201450041, x-rpc-signgame: hyg).
+    skipRoleCheck: true,
+    redeemMode: 'manual',
+    codeSourceUrl: 'https://www.pockettactics.com/petit-planet/codes',
+    actId: 'e202611201450041',
+    signGameHeader: 'hyg',
+    signHosts: [
+      'https://sg-act-public-api.hoyolab.com'
+    ],
+    infoPath: '/event/luna/hyg/os/info',
+    signPath: '/event/luna/hyg/os/sign',
+    checkInSiteUrl: 'https://www.hoyolab.com/circles/10',
+    giftSiteUrl: 'https://www.pockettactics.com/petit-planet/codes',
+    locales: {
+      ja: { name: 'プチプラネット', shortName: 'PP', tabLabel: 'Petit' },
+      en: { name: 'Petit Planet', shortName: 'PP', tabLabel: 'Petit' }
+    }
+  }),
+  ENDFIELD: defineGame('ENDFIELD', {
+    gaKey: 'endfield',
+    iconPath: '/assets/icons/endfield.png',
+    gameBiz: 'skport_endfield',
+    provider: 'skport',
+    skipRoleCheck: true,
+    redeemMode: 'manual',
+    codeSourceUrl: 'https://www.pockettactics.com/arknights-endfield/codes',
+    signHosts: [],
+    checkInSiteUrl: 'https://game.skport.com/endfield/sign-in',
+    giftSiteUrl: 'https://www.pockettactics.com/arknights-endfield/codes',
+    locales: {
+      ja: { name: 'アークナイツ：エンドフィールド', shortName: 'EF', tabLabel: 'Endfield' },
+      en: { name: 'Arknights: Endfield', shortName: 'EF', tabLabel: 'Endfield' }
+    }
   })
 });
+
+export const FORK_ADDED_GAMES = Object.freeze(['PETIT_PLANET', 'ENDFIELD']);
+export const isManualRedeemGame = (gameKey) => GAMES[gameKey]?.redeemMode === 'manual';
 
 export const DEFAULT_ENABLED_GAMES = Object.freeze(Object.keys(GAMES));
 export const DEFAULT_GAME_KEY = DEFAULT_ENABLED_GAMES[0];

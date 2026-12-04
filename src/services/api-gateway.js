@@ -1,6 +1,7 @@
 import { API_CONFIG, ALLOWED_REGIONS } from '../config/constants.js';
 import { GAMES, DEFAULT_GAME_KEY } from '../config/games.js';
 import { getExchangeApiLang, getSignApiLang } from '../utils/i18n.js';
+import { endfieldCheckIn, fetchManualCodeDetails } from './extra-gateway.js';
 
 const TAKUMI_HOSTS = [
   'https://api-os-takumi.hoyoverse.com',
@@ -368,6 +369,10 @@ export function createApiGateway({
   }
 
   async function fetchValidCodes(gameKey = DEFAULT_GAME_KEY) {
+    if (GAMES[gameKey]?.redeemMode === 'manual') {
+      const details = await fetchManualCodeDetails(GAMES[gameKey]);
+      return details.map(d => d.code).filter(isValidCode);
+    }
     const param = GAMES[gameKey]?.hoyoCodesParam || gameKey.toLowerCase();
     const url = `${PUBLIC_CODE_API_ORIGIN}/codes?game=${encodeURIComponent(param)}`;
     const response = await publicFetch(url);
@@ -727,7 +732,9 @@ export function createApiGateway({
     getUserGameRoles,
     redeemCode,
     getDailySignInfo,
-    claimDailyBonus
+    claimDailyBonus,
+    endfieldCheckIn,
+    fetchManualCodeDetails
   };
 }
 

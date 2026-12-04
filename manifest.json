@@ -27,7 +27,12 @@
     "https://public-operation-nap.hoyoverse.com/*",
     "https://sg-act-nap-api.hoyoverse.com/*",
     "https://sg-act-nap-api.hoyolab.com/*",
-    "https://hoyo-codes.seria.moe/*"
+    "https://hoyo-codes.seria.moe/*",
+    "https://sg-act-public-api.hoyolab.com/*",
+    "https://www.pockettactics.com/*",
+    "https://web-api.gryphline.com/*",
+    "https://as.gryphline.com/*",
+    "https://zonai.skport.com/*"
   ],
   "icons": {
     "128": "icons/icon128.png",
@@ -41,8 +46,18 @@
     "storage",
     "alarms",
     "notifications",
-    "idle"
+    "idle",
+    "declarativeNetRequestWithHostAccess"
   ],
   "short_name": "HoYoPass",
-  "version": "1.3.8.3"
+  "version": "1.4.2",
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "skport_headers",
+        "enabled": true,
+        "path": "rules/skport-headers.json"
+      }
+    ]
+  }
 }

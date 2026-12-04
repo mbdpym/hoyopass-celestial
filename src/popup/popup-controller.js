@@ -495,6 +495,18 @@ export function createPopupController(adapter) {
     const gameConfig = GAMES[gameKey];
     if (!gameConfig) return;
 
+    if (gameConfig.skipRoleCheck) {
+      // Fork: no HoYoLAB role lookup for these games.
+      getGameAuthCache(gameKey).roleRes = {
+        success: true,
+        status: 'OK',
+        retcode: 0,
+        role: { nickname: getGameLocalized(gameKey, currentLang).name, game_uid: '' }
+      };
+      emit();
+      return;
+    }
+
     const isStale = () => disposed || gameSeq !== gameLoadSeq || reqSeq !== roleLoadSeq || currentGameKey !== gameKey;
 
     try {
@@ -528,6 +540,19 @@ export function createPopupController(adapter) {
 
     const isStale = () => disposed || gameSeq !== gameLoadSeq || reqSeq !== signLoadSeq || currentGameKey !== gameKey;
     const lang = currentLang;
+
+    if (gameConfig.provider === 'skport') {
+      // Fork: Endfield status comes only from the background check-in record.
+      const rec = await store.getDailySignRecord(gameConfig.gameBiz);
+      if (isStale()) return;
+      const signedToday = rec && rec.date === getHoyoTodayDateString(clock.now()) && rec.isSigned;
+      const daysText = signedToday && rec.totalSignDay ? t('signStatusDays', [rec.totalSignDay], lang) : '';
+      signStatus = signedToday
+        ? { text: `${t('signStatusSigned', [], lang)}${daysText}`, pillClass: 'status-pill signed' }
+        : { text: t('signStatusUnsigned', [], lang), pillClass: 'status-pill unsigned' };
+      emit();
+      return;
+    }
 
     if (fetchRemote) {
       signStatus = {
