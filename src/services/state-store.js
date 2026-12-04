@@ -52,10 +52,14 @@ const AUTH_ALERT_POLICIES = {
     storageKey: STORAGE_KEYS.AUTH_ALERT_REDEEM,
     clearKeysOnRecovery: [STORAGE_KEYS.AUTH_ALERT_REDEEM, STORAGE_KEYS.LAST_REDEEM_ATTEMPT],
     buildFields: ({ nowMs, config }) => ({
-      cooldownUntil: nowMs + Number(config.NOT_LOGGED_IN_COOLDOWN_MS || 0)
+      cooldownUntil: nowMs + Number(config.NOT_LOGGED_IN_COOLDOWN_MS || 0),
+      recordedAt: nowMs
     }),
     evaluateCooldown: (entry, nowMs, config) => {
-      const cooldownUntil = Number(entry?.cooldownUntil || 0);
+      const storedUntil = Number(entry?.cooldownUntil || 0);
+      // Fork: honor the current (shorter) cooldown even for entries stored by older versions (24h).
+      const recordedAt = Number(entry?.recordedAt || (storedUntil - 24 * 60 * 60 * 1000));
+      const cooldownUntil = Math.min(storedUntil, recordedAt + Number(config.NOT_LOGGED_IN_COOLDOWN_MS || 0));
       const graceMs = Number(config.NOT_LOGGED_IN_COOLDOWN_GRACE_MS || 0);
       const effectiveUntil = cooldownUntil - graceMs;
       if (entry?.active && nowMs < effectiveUntil) {

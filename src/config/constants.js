@@ -23,8 +23,9 @@ export const API_CONFIG = {
   BACKOFF_DURATION_MS: 30 * 60 * 1000, // 30分間バックオフ
   BACKOFF_STEPS_MS: [30 * 60 * 1000, 60 * 60 * 1000, 120 * 60 * 1000], // 指数バックオフ段階 (30→60→120分)
   AUTO_ATTEMPT_COOLDOWN_MINUTES: 180, // 自動キャッチアップ再試行クールダウン (3時間)
-  NOT_LOGGED_IN_COOLDOWN_MS: 24 * 60 * 60 * 1000, // REDEEM 未ログイン時の自動再確認クールダウン (24時間)
-  NOT_LOGGED_IN_COOLDOWN_GRACE_MS: 5 * 60 * 1000, // 24hクールダウン判定の猶予マージン (5分: API遅延による27hドリフト防止)
+  NOT_LOGGED_IN_COOLDOWN_MS: 60 * 60 * 1000, // Fork: retry hourly so a fresh hoyoverse.com login is picked up without opening the popup.
+  // upstream: // REDEEM 未ログイン時の自動再確認クールダウン (24時間)
+  NOT_LOGGED_IN_COOLDOWN_GRACE_MS: 60 * 1000, // 24hクールダウン判定の猶予マージン (5分: API遅延による27hドリフト防止)
   LOGIN_NOTIFICATION_COOLDOWN_MS: 7 * 24 * 60 * 60 * 1000, // 未ログイン継続時の再通知間隔 (7日間)
   ALARM_DEDUPE_WINDOW_MS: 30 * 60 * 1000, // 定時アラームの短時間重複防止ウィンドウ (30分)
   MANUAL_COOLDOWN_MS: 60_000, // 手動実行ボタン連打制限 (60秒)

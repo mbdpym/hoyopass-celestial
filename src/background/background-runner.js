@@ -1036,6 +1036,8 @@ export function createBackgroundRunner(adapter) {
     await runtime.syncActionBadge();
     await store.getOrCreateGaClientId();
     await store.initReviewPromptState();
+    // Fork: also catch up after install/update (onStartup does not fire when the extension version changes).
+    return runCatchUp('INSTALLED');
   }
 
   async function handleStartup() {
