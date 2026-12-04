@@ -1,0 +1,48 @@
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    },
+    "default_popup": "src/popup/popup.html"
+  },
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; img-src 'self' data:;"
+  },
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
+  "host_permissions": [
+    "https://api-os-takumi.hoyoverse.com/*",
+    "https://api-os-takumi.hoyolab.com/*",
+    "https://sg-hk4e-api.hoyoverse.com/*",
+    "https://sg-hk4e-api.hoyolab.com/*",
+    "https://sg-hkrpg-api.hoyoverse.com/*",
+    "https://sg-public-api.hoyoverse.com/*",
+    "https://sg-public-api.hoyolab.com/*",
+    "https://public-operation-nap.hoyoverse.com/*",
+    "https://sg-act-nap-api.hoyoverse.com/*",
+    "https://sg-act-nap-api.hoyolab.com/*",
+    "https://hoyo-codes.seria.moe/*"
+  ],
+  "icons": {
+    "128": "icons/icon128.png",
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png"
+  },
+  "manifest_version": 3,
+  "minimum_chrome_version": "114",
+  "name": "__MSG_extName__",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "idle"
+  ],
+  "short_name": "HoYoPass",
+  "version": "1.3.8.1"
+}

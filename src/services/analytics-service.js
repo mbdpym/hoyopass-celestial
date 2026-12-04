@@ -1,0 +1,128 @@
+import { API_CONFIG } from '../config/constants.js';
+import { getGameGaKey, getOnboardingEnabledParamKeys } from '../config/games.js';
+import { defaultStateStore } from './state-store.js';
+import { resolveLanguage } from '../utils/i18n.js';
+
+export function toGaGameKey(gameKey) {
+  return getGameGaKey(gameKey);
+}
+
+export function toRedeemTrigger(triggerSource) {
+  if (triggerSource === 'MANUAL') return 'manual';
+  if (triggerSource === 'INITIAL_RUN') return 'initial';
+  return 'auto';
+}
+
+export function toCheckinTrigger(triggerSource) {
+  if (triggerSource === 'MANUAL') return 'manual';
+  return 'auto';
+}
+
+const ALLOWED_EVENT_PARAMS = {
+  code_redeem_result: ['game', 'trigger', 'status', 'error_reason'],
+  daily_checkin_result: ['game', 'trigger', 'status', 'error_reason'],
+  onboarding_complete: getOnboardingEnabledParamKeys(),
+  ui_action: ['action_type', 'game'],
+  code_list_fetch_error: ['game', 'http_status', 'error_type']
+};
+
+export function sanitizeEventParams(eventName, params = {}) {
+  const allowedKeys = ALLOWED_EVENT_PARAMS[eventName];
+  if (!allowedKeys) {
+    return null;
+  }
+  const clean = {};
+  for (const key of allowedKeys) {
+    if (params[key] !== undefined && params[key] !== null) {
+      if (typeof params[key] === 'boolean') {
+        clean[key] = String(params[key]);
+      } else if (typeof params[key] === 'number') {
+        clean[key] = params[key];
+      } else {
+        clean[key] = String(params[key]).slice(0, 100);
+      }
+    }
+  }
+  return clean;
+}
+
+export async function getOrCreateSessionId(nowMs = Date.now(), store = defaultStateStore) {
+  return store.getOrCreateGaSessionId(nowMs);
+}
+
+export async function sendGAEvent(eventName, rawParams = {}, { store = defaultStateStore } = {}) {
+  // Fork: telemetry permanently disabled.
+  return { success: false, reason: 'DISABLED_IN_FORK' };
+  try {
+    const settings = await store.getSettings();
+    if (!settings.analyticsConsentReviewed || !settings.analyticsEnabled) {
+      return { success: false, reason: 'OPTED_OUT' };
+    }
+
+    const cleanParams = sanitizeEventParams(eventName, rawParams);
+    if (!cleanParams) {
+      return { success: false, reason: 'INVALID_EVENT' };
+    }
+
+    // 共通パラメータの付与
+    let appVersion = '1.3.8';
+    try {
+      if (typeof chrome !== 'undefined' && chrome.runtime?.getManifest) {
+        appVersion = chrome.runtime.getManifest()?.version || appVersion;
+      }
+    } catch {
+      // ignore
+    }
+
+    cleanParams.app_version = appVersion;
+    cleanParams.engagement_time_msec = 100;
+    cleanParams.lang = resolveLanguage(settings.language);
+    cleanParams.session_id = await store.getOrCreateGaSessionId();
+    const clientId = await store.getOrCreateGaClientId();
+    cleanParams.client_id = clientId;
+    cleanParams.custom_client_id = clientId;
+
+    // 開発版フレーバー時は通信を行わずローカルログのみ
+    if (API_CONFIG.IS_DEV) {
+      if (typeof console !== 'undefined' && console.debug) {
+        console.debug('[GA4 Dev]', eventName, cleanParams);
+      }
+      return { success: true, isDev: true, eventName, params: cleanParams };
+    }
+
+    const measurementId = API_CONFIG.GA_MEASUREMENT_ID;
+    const apiSecret = API_CONFIG.GA_API_SECRET;
+    if (!measurementId || !apiSecret) {
+      return { success: false, reason: 'NO_CREDENTIALS' };
+    }
+
+    const payload = {
+      client_id: clientId,
+      events: [
+        {
+          name: eventName,
+          params: cleanParams
+        }
+      ]
+    };
+
+    const endpoint = `https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(measurementId)}&api_secret=${encodeURIComponent(apiSecret)}`;
+    const signal = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+      ? AbortSignal.timeout(API_CONFIG.GA_TIMEOUT_MS)
+      : undefined;
+
+    // CORS preflight を回避する単純リクエスト（Content-Typeヘッダーを明示しない）
+    await fetch(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal
+    });
+
+    return { success: true, eventName, params: cleanParams };
+  } catch (err) {
+    // GA4 送信の失敗はいかなる場合もメイン動作に影響を与えないよう握りつぶす
+    return { success: false, reason: 'ERROR', error: err?.message };
+  }
+}
