@@ -16,9 +16,15 @@ Community fork of [HoYoPass](https://chromewebstore.google.com/) by **zyanpoyo**
 
 ## Install
 
-1. Download or clone this repo.
-2. Open `chrome://extensions`, enable **Developer mode**.
-3. **Load unpacked** and select the repo folder.
+No git needed:
+
+1. Download **`hoyopass-celestial-<version>.zip`** from the [latest release](https://github.com/yanmew/hoyopass-celestial/releases/latest).
+2. Unzip it to a folder you will keep (the browser loads the extension from there).
+3. Open `chrome://extensions` (Chrome, Helium, Brave, Edge…), turn on **Developer mode**.
+4. Click **Load unpacked** and pick the unzipped folder.
+5. Log in to [HoYoLAB](https://www.hoyolab.com/), the game's redeem page (e.g. [Genshin](https://genshin.hoyoverse.com/en/gift)) and, for Endfield, [SKPORT](https://game.skport.com/endfield/sign-in) in the same browser.
+
+**Updating:** download the new zip, replace the folder contents, then press the reload ↻ button on the extension card (or restart the browser).
 
 ## Sources
 
