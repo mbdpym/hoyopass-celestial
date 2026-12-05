@@ -1158,6 +1158,16 @@ export function createBackgroundRunner(adapter) {
     await setupDailySignAlarm();
     await setupManualCodesAlarm();
     await pollManualCodes().catch(() => {});
+    // After an update, redeem once right away so new code paths take effect immediately.
+    const version = chrome.runtime.getManifest().version;
+    const { fork_last_version: lastVersion } = await chrome.storage.local.get('fork_last_version');
+    if (lastVersion !== version) {
+      await chrome.storage.local.set({ fork_last_version: version });
+      const settings = await store.getSettings();
+      if (settings.optInAccepted && settings.autoRedeemEnabled) {
+        await runFlow('REDEEM', 'MANUAL').catch(() => {});
+      }
+    }
     return runCatchUp('WAKE');
   }
 

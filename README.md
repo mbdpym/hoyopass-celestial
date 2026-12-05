@@ -9,7 +9,8 @@ Community fork of [HoYoPass](https://chromewebstore.google.com/) by **zyanpoyo**
 - Store `key`/`update_url` removed so it loads as an independent unpacked extension.
 - **Petit Planet**: HoYoLAB daily check-in (`act_id e202611201450041`, `x-rpc-signgame: hyg`).
 - **Arknights: Endfield**: SKPORT daily check-in using your Gryphline web login (OAuth grant → cred → signed attendance).
-- **In-game-only codes** (Petit Planet, Endfield): there is no web redemption, so the extension polls a public code list every 15 minutes, notifies you about new codes, and shows them in the popup — click a code to copy it and mark it as used.
+- **Petit Planet codes**: redeemed automatically through the official web redemption API (`sg-public-api.hoyoverse.com/common/apicdkey/api/webExchangeCdkey`, `game_biz=hyg_global`, same as planet.hoyoverse.com/redeem); the code list comes from Pocket Tactics.
+- **Endfield codes** (in-game only): there is no web redemption, so the extension polls a public code list every 15 minutes, notifies you about new codes, and shows them in the popup — click a code to copy it and mark it as used.
 - Login errors retry hourly instead of every 24 h; catch-up also runs on every background wake.
 - Reloads itself once if the browser keeps an outdated background worker after an update.
 

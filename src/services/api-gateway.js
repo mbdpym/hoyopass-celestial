@@ -369,7 +369,7 @@ export function createApiGateway({
   }
 
   async function fetchValidCodes(gameKey = DEFAULT_GAME_KEY) {
-    if (GAMES[gameKey]?.redeemMode === 'manual') {
+    if (GAMES[gameKey]?.codeSourceUrl) {
       const details = await fetchManualCodeDetails(GAMES[gameKey]);
       return details.map(d => d.code).filter(isValidCode);
     }

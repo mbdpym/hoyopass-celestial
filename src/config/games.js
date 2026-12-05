@@ -128,7 +128,9 @@ export const GAMES = Object.freeze({
     // Fork: no role lookup (game_biz not exposed); check-in endpoint verified against
     // torikushiii/hoyolab-auto (act_id e202611201450041, x-rpc-signgame: hyg).
     skipRoleCheck: true,
-    redeemMode: 'manual',
+    // Web redemption (planet.hoyoverse.com/redeem) uses the shared cdkey API with game_biz hyg_global.
+    exchangeHost: 'https://sg-public-api.hoyoverse.com',
+    exchangePath: '/common/apicdkey/api/webExchangeCdkey',
     codeSourceUrl: 'https://www.pockettactics.com/petit-planet/codes',
     actId: 'e202611201450041',
     signGameHeader: 'hyg',
@@ -138,7 +140,7 @@ export const GAMES = Object.freeze({
     infoPath: '/event/luna/hyg/os/info',
     signPath: '/event/luna/hyg/os/sign',
     checkInSiteUrl: 'https://www.hoyolab.com/circles/10',
-    giftSiteUrl: 'https://www.pockettactics.com/petit-planet/codes',
+    giftSiteUrl: 'https://planet.hoyoverse.com/en-us/redeem',
     locales: {
       ja: { name: 'プチプラネット', shortName: 'PP', tabLabel: 'Petit' },
       en: { name: 'Petit Planet', shortName: 'PP', tabLabel: 'Petit' }

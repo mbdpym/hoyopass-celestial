@@ -50,7 +50,7 @@
     "declarativeNetRequestWithHostAccess"
   ],
   "short_name": "HoYoPass",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "declarative_net_request": {
     "rule_resources": [
       {

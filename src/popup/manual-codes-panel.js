@@ -140,7 +140,13 @@ async function refreshFromSource(gameKey) {
 // If the browser kept an outdated background worker (seen with --load-extension after
 // a version bump), reload the extension once so the current code takes over.
 (async () => {
-  const want = chrome.runtime.getManifest().version;
+  // getManifest() returns the manifest cached at load time; read the file on disk instead.
+  let want = chrome.runtime.getManifest().version;
+  try {
+    want = (await (await fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' })).json()).version || want;
+  } catch {
+    // keep cached version
+  }
   let got = null;
   try {
     got = (await chrome.runtime.sendMessage({ type: 'FORK_WAKE' }))?.forkVersion || null;
